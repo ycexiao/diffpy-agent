@@ -1,0 +1,24 @@
+- Simplest PDF refinement:
+  - load user inputs:
+    - simple
+  - create experiment data profile: []
+  - create structural parameter set:
+    - cif
+    - run_parallel
+  - combine profile and parameter set as one contribution: []
+  - create optimization recipe: []
+
+- PDF refinement with two phases:
+  - load user inputs: []
+  - create experiment data profile: []
+  - create structural parameter set: []
+  - create another structural parameter set: []
+  - combine profile and both parameter sets as one contribution: []
+  - create optimization recipe with two structural parameter sets: []
+
+- PDF refinement using structure with atoms being substituted:
+  - load user inputs: []
+  - create experiment data profile: []
+  - create structural parameter set with substituted atoms: []
+  - combine profile and parameter set as one contribution: []
+  - create optimization recipe with substituted atoms: []

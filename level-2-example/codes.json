@@ -1,0 +1,47 @@
+[
+    {
+        "description": "load user inputs",
+        "meta": [
+            "simple"
+        ],
+        "code": "profile_path = Path(\"data/Ni.gr\").resolve()\nstructure_path = Path(\"data/Ni.cif\").resolve()\nequation_string = \"s0*G1\"\nqmax = None\nqmin = None\nxmin = None\nxmax = None\ndx = None\nrun_parallel = True"
+    },
+    {
+        "description": "create experiment data profile",
+        "meta": [],
+        "code": "profile = Profile()\nparser = PDFParser()\nparser.parseString(Path(profile_path).read_text())\nprofile.loadParsedData(parser)\nif qmin:\n    profile.meta[\"qmin\"] = qmin\nif qmax:\n    profile.meta[\"qmax\"] = qmax\nprofile.setCalculationRange(xmin=xmin, xmax=xmax, dx=dx)"
+    },
+    {
+        "description": "create structural parameter set",
+        "meta": [
+            "cif",
+            "run_parallel"
+        ],
+        "code": "if run_parallel:\n    try:\n        import multiprocessing\n        from multiprocessing import Pool\n\n        import psutil\n\n        syst_cores = multiprocessing.cpu_count()\n        cpu_percent = psutil.cpu_percent()\n        avail_cores = numpy.floor((100 - cpu_percent) / (100.0 / syst_cores))\n        ncpu = int(numpy.max([1, avail_cores]))\n        pool = Pool(processes=ncpu)\n    except ImportError:\n        warnings.warn(\n            \"\\nYou don't appear to have the necessary packages for \"\n            \"parallelization. Proceeding without parallelization.\"\n        )\n        run_parallel = False\nstru_parser = getParser(\"cif\")\nstructure = stru_parser.parse(structure_path.read_text())\nsg = getattr(stru_parser, \"spacegroup\", None)\nspacegroup = sg.short_name if sg is not None else \"P1\"\npdfgenerator = PDFGenerator(f\"G1\")\npdfgenerator.setStructure(structure)\nif run_parallel:\n    pdfgenerator.parallel(ncpu=ncpu, mapfunc=pool.map)"
+    },
+    {
+        "description": "combine profile and parameter set as one contribution",
+        "meta": [],
+        "code": "contribution = FitContribution(\"pdfcontribution\")\ncontribution.setProfile(profile)\ncontribution.addProfileGenerator(pdfgenerator)\ncontribution.setEquation(equation_string)"
+    },
+    {
+        "description": "create optimization recipe",
+        "meta": [],
+        "code": "recipe = FitRecipe()\nrecipe.addContribution(contribution)\ndelta1 = getattr(pdfgenerator, \"delta1\")\ndelta2 = getattr(pdfgenerator, \"delta2\")\ns0 = getattr(contribution, \"s0\")\nqdamp = getattr(pdfgenerator, \"qdamp\")\nqbroad = getattr(pdfgenerator, \"qbroad\")\nrecipe.addVar(delta1, name=\"delta1\", fixed=False)\nrecipe.addVar(delta2, name=\"delta2\", fixed=False)\nrecipe.addVar(s0, name=\"s0\", fixed=False)\nrecipe.addVar(qdamp, name=\"qdamp\", fixed=False)\nrecipe.addVar(qbroad, name=\"qbroad\", fixed=False)\nstructure_parset = pdfgenerator.phase\nspacegroupparams = constrainAsSpaceGroup(structure_parset, spacegroup)\nfor par in spacegroupparams.latpars:\n    recipe.addVar(par, name=par.name, fixed=False)\nfor par in spacegroupparams.xyzpars:\n    recipe.addVar(par, name=par.name, fixed=False)\nfor par in spacegroupparams.adppars:\n    recipe.addVar(par, name=par.name, fixed=False)\nrecipe.fix(\"all\")"
+    },
+    {
+        "description": "create optimization recipe with two structural parameter set",
+        "meta": [],
+        "code": "recipe = FitRecipe()\nrecipe.addContribution(contribution)\nrecipe.addVar(contribution.s0, name=\"s0\", fixed=False)\nrecipe.addVar(contribution.s1, name=\"s1\", fixed=False)\nrecipe.restrain(\"s0\", lb=0.0, scaled=True)\nrecipe.restrain(\"s1\", lb=0.0, ub=1.0, scaled=True)\nfor pdfgenerator, space_group in zip(\n    [pdfgenerator1, pdfgenerator2], [spacegroup1, spacegroup2]\n):\n    pdfgenerator.qdamp.value = QDAMP\n    pdfgenerator.qbroad.value = QBROAD\n    pdfgenerator.setQmax(QMAX)\n    pdfgenerator.setQmin(QMIN)\n    structure_parset = pdfgenerator.phase\n    spacegroupparams = constrainAsSpaceGroup(structure_parset, space_group)\n    for par in spacegroupparams.latpars:\n        recipe.addVar(par, name=par.name, fixed=False)\n    for par in spacegroupparams.xyzpars:\n        recipe.addVar(par, name=par.name, fixed=False)\n    for par in spacegroupparams.adppars:\n        recipe.addVar(par, name=par.name, fixed=False)\n\n    recipe.addVar(pdfgenerator.delta1)\n    recipe.addVar(contribution.delta2)"
+    },
+    {
+        "description": "combine profile and structural parameter set in one contribution with finite crystallite size damping",
+        "meta": [],
+        "code": "from diffpy.srfit.pdf.characteristicfunctions import sphericalCF\n\ncontribution.registerFunction(sphericalCF, name=\"f\")\ncontribution.setEquation(\"s1*G1*f\")"
+    },
+    {
+        "description": "create optimization recipe with finite crystallite size damping",
+        "meta": [],
+        "code": "recipe = FitRecipe()\nrecipe.addContribution(contribution)\nrecipe.addVar(contribution.s1, name=\"s1\", fixed=False)\nrecipe.addVar(contribution.psize, name=\"psize\", fixed=False)\npdfgenerator.qdamp.value = QDAMP\npdfgenerator.qbroad.value = QBROAD\npdfgenerator.setQmax(QMAX)\npdfgenerator.setQmin(QMIN)\nstructure_parset = pdfgenerator.phase\nspacegroupparams = constrainAsSpaceGroup(structure_parset, space_group)\nfor par in spacegroupparams.latpars:\n    recipe.addVar(par, name=par.name, fixed=False)\nfor par in spacegroupparams.xyzpars:\n    recipe.addVar(par, name=par.name, fixed=False)\nfor par in spacegroupparams.adppars:\n    recipe.addVar(par, name=par.name, fixed=False)\n\nrecipe.addVar(pdfgenerator.delta1)\nrecipe.addVar(contribution.delta2)"
+    }
+]
