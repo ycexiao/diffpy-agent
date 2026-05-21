@@ -9,11 +9,12 @@ If a parameter is not supported here:
 1. Verify if it is a spacegroup parameter(lattice parameters, atoms positions, and atomicc displacement parameters).
 2. Give instructions about how to unconstrain them.
 
-If a parameter is supported:
+If it is a spacegroup parameter:
 1. Complete the script as usual
-2. Add the following changes after ``constrainAsSpaceGroup`` is called:
-   1. Constrain the Parameterset to which the parameter is belonged constrain all the parameters.
-   2. Let the Parameterset to unconstrain the specific parameter.
+2. Add the following changes after ``constrainAsSpaceGroup`` is 
+called:
+   1. Let the 'ParameterSet' to which the parameter belongs constrain all the parameters.
+   2. Then let the ``ParameterSet`` unconstrain the specific parameter.
    
 You can 
 1. constrain the lattice parameter set by `sgpars._constrainLattice()`
